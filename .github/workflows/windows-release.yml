@@ -21,7 +21,15 @@ jobs:
       - name: Test folder names
         run: python -m unittest -v
       - name: Build RexRenamer.exe
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name RexRenamer --collect-submodules transliterate main.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name RexRenamer main.py
+      - name: Verify Cyrillic transliteration in the executable
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "RexRenamer-transliteration"
+          $check = Start-Process -FilePath "./dist/RexRenamer.exe" -ArgumentList "--check-transliteration" -Wait -PassThru
+          if ($check.ExitCode -ne 0) {
+            throw "RexRenamer failed to transliterate a Cyrillic folder name (exit $($check.ExitCode))"
+          }
       - name: Verify executable startup
         shell: pwsh
         env:
@@ -51,4 +59,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME dist/RexRenamer.exe --verify-tag --title "RexRenamer $env:GITHUB_REF_NAME" --notes "Date in DD.MM format is detected anywhere in a folder name and moved to the front. Windows x64 portable executable."
+        run: gh release create $env:GITHUB_REF_NAME dist/RexRenamer.exe --verify-tag --title "RexRenamer $env:GITHUB_REF_NAME" --notes "Windows x64 portable executable. Supports Russian transliteration and moves DD.MM dates to the start of folder names."
