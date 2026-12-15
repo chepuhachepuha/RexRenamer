@@ -4,7 +4,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from transliterate import translit
+from transliterate.contrib.languages.ru.translit_language_pack import RussianLanguagePack
 
 if sys.platform == "win32":
     _APP_SUPPORT = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "RexRenamer"
@@ -107,7 +107,7 @@ class TransliterationManager:
         if lookup_key in self.dictionary:
             return self.dictionary[lookup_key]
         try:
-            return translit(stripped, 'ru', reversed=True)
+            return RussianLanguagePack().translit(stripped, reversed=True)
         except Exception as e:
             import logging
             logging.getLogger("RexRenamer").error(

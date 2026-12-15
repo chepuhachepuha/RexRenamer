@@ -39,6 +39,18 @@ class FolderDateTests(unittest.TestCase):
             self.assertEqual(errors, [])
             self.assertTrue((Path(tmp) / "25.11 nazvanie konets").is_dir())
 
+    def test_transliterates_when_language_discovery_cannot_read_the_bundle(self):
+        with (
+            TemporaryDirectory() as tmp,
+            patch("logic.DICT_PATH", Path(tmp) / "dictionary.json"),
+            patch("transliterate.utils.ensure_autodiscover", side_effect=FileNotFoundError("languages")),
+        ):
+            manager = TransliterationManager()
+            self.assertEqual(
+                manager.build_folder_name_from_state("Никита 25.11 вечер"),
+                "25.11 nikita vecher",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
