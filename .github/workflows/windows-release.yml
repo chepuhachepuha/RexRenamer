@@ -1,0 +1,54 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Install dependencies
+        run: python -m pip install PySide6==6.11.1 transliterate==1.10.2 PyInstaller==6.16.0
+      - name: Test folder names
+        run: python -m unittest -v
+      - name: Build RexRenamer.exe
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name RexRenamer --collect-submodules transliterate main.py
+      - name: Verify executable startup
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "RexRenamer-smoke"
+          $log = Join-Path $env:LOCALAPPDATA "RexRenamer/rexrenamer.log"
+          $process = Start-Process -FilePath "./dist/RexRenamer.exe" -PassThru
+          try {
+            for ($attempt = 0; $attempt -lt 60; $attempt++) {
+              $process.Refresh()
+              if ($process.HasExited) {
+                throw "RexRenamer exited early with code $($process.ExitCode)"
+              }
+              if ((Test-Path $log) -and (Select-String -LiteralPath $log -Pattern "RexRenamer запущен" -Quiet)) {
+                exit 0
+              }
+              Start-Sleep -Seconds 1
+            }
+            throw "RexRenamer did not start within 60 seconds"
+          } finally {
+            if (!$process.HasExited) {
+              taskkill /PID $process.Id /T /F
+            }
+          }
+      - name: Publish Windows release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/RexRenamer.exe --verify-tag --title "RexRenamer $env:GITHUB_REF_NAME" --notes "Date in DD.MM format is detected anywhere in a folder name and moved to the front. Windows x64 portable executable."
